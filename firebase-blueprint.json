@@ -1,0 +1,774 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Legacy/bootstrap authorized admin UID document granting admin access.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "label", "createdBy", "createdAt"]
+    },
+    "StaffProfile": {
+      "title": "StaffProfile",
+      "description": "Legacy private staff profile document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mobile": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{10}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Picker / Packer", "Shift Incharge", "Sr. Shift Incharge", "Store Manager"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "mobile", "name", "role", "createdAt", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Role-authoritative Firebase Authentication user directory entry. Strictly admin-managed for roles and status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "mobile": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^[0-9]{10}$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "employee"]
+        },
+        "adminId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^$|^[A-Za-z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^$|^[A-Za-z0-9_\\-]+$"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "mobile", "role", "employeeId", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Shift": {
+      "title": "Shift",
+      "description": "Operational shift definition managed by admins and read by active employees.",
+      "type": "object",
+      "properties": {
+        "shiftId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "endTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "crossesMidnight": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["shiftId", "name", "startTime", "endTime", "crossesMidnight", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Master employee record keyed by auto-series Employee ID (EMP001, EMP002, ...).",
+      "type": "object",
+      "properties": {
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "mobile": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^[0-9]{10}$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "shiftId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "shiftName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "joiningDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"]
+        },
+        "authUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "employeeId",
+        "name",
+        "mobile",
+        "email",
+        "designation",
+        "shiftId",
+        "shiftName",
+        "joiningDate",
+        "status",
+        "authUid",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Single daily attendance record keyed by <employeeId>_<YYYY-MM-DD> to prevent duplicates.",
+      "type": "object",
+      "properties": {
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "employeeUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "month": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Present", "Absent", "Weekoff", "Week Off", "Half Day"]
+        },
+        "shiftId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "shiftName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "markedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "markedByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "punchInTime": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^$|^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "punchOutTime": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^$|^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "workedMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "employeeId",
+        "employeeUid",
+        "employeeName",
+        "designation",
+        "date",
+        "month",
+        "status",
+        "shiftId",
+        "shiftName",
+        "markedBy",
+        "markedByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaveRequest": {
+      "title": "LeaveRequest",
+      "description": "Employee leave request with admin approval workflow.",
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "employeeUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "endDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Approved", "Rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "requestId",
+        "employeeId",
+        "employeeUid",
+        "employeeName",
+        "startDate",
+        "endDate",
+        "reason",
+        "status",
+        "adminNote",
+        "reviewedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable append-only activity log written for admin mutations.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "targetType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["logId", "action", "targetType", "targetId", "summary", "actorUid", "actorEmail", "createdAt"]
+    },
+    "AdminSettings": {
+      "title": "AdminSettings",
+      "description": "Facility-wide settings managed strictly by verified admins.",
+      "type": "object",
+      "properties": {
+        "portalName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "facilityCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "defaultShiftId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "companyAddress": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "weekoffPolicy": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["portalName", "facilityCode", "defaultShiftId", "companyAddress", "weekoffPolicy", "updatedBy", "updatedAt"]
+    },
+    "ShiftSchedule": {
+      "title": "ShiftSchedule",
+      "description": "Day-wise shift assignment for an employee keyed by <employeeId>_<YYYY-MM-DD>.",
+      "type": "object",
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "employeeUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "shiftId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "shiftName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "startTime": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^$|^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "endTime": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^$|^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "assignedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "scheduleId",
+        "employeeId",
+        "employeeUid",
+        "employeeName",
+        "date",
+        "shiftId",
+        "shiftName",
+        "startTime",
+        "endTime",
+        "assignedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmployeeQuery": {
+      "title": "EmployeeQuery",
+      "description": "Employee help query/support request submitted to TMK6 Admin with reply tracking.",
+      "type": "object",
+      "properties": {
+        "queryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "employeeUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "employeeMobile": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^[0-9]{10}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Attendance", "Shift Timing", "Punch Issue", "Salary / Payroll", "Leave", "Other"]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 800
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "In Progress", "Resolved"]
+        },
+        "adminReply": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "repliedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
+        },
+        "repliedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "queryId",
+        "employeeId",
+        "employeeUid",
+        "employeeName",
+        "employeeMobile",
+        "category",
+        "subject",
+        "message",
+        "status",
+        "adminReply",
+        "repliedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "AdminUser" },
+      "description": "Bootstrap admin UID whitelist documents."
+    },
+    "/staffProfiles/{profileUid}": {
+      "schema": { "$ref": "StaffProfile" },
+      "description": "Legacy private staff profiles keyed by Firebase Auth UID."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "UserAccount" },
+      "description": "Role-authoritative Firebase user records (admin | employee)."
+    },
+    "/shifts/{shiftId}": {
+      "schema": { "$ref": "Shift" },
+      "description": "Shift schedule definitions."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "Employee" },
+      "description": "Master employee roster keyed by EMP001, EMP002, etc."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "AttendanceRecord" },
+      "description": "Daily attendance keyed strictly by <employeeId>_<YYYY-MM-DD>."
+    },
+    "/leave_requests/{requestId}": {
+      "schema": { "$ref": "LeaveRequest" },
+      "description": "Employee leave requests and admin approval decisions."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "AuditLog" },
+      "description": "Append-only immutable audit trail of admin actions."
+    },
+    "/admin_settings/{settingId}": {
+      "schema": { "$ref": "AdminSettings" },
+      "description": "Admin portal configuration documents."
+    },
+    "/shift_schedules/{scheduleId}": {
+      "schema": { "$ref": "ShiftSchedule" },
+      "description": "Day-wise employee shift schedule overrides keyed by <employeeId>_<YYYY-MM-DD>."
+    },
+    "/employee_queries/{queryId}": {
+      "schema": { "$ref": "EmployeeQuery" },
+      "description": "Employee support queries submitted to TMK6 Admin with reply workflow."
+    }
+  }
+}

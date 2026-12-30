@@ -1,0 +1,8 @@
+{
+  "name": "AMAZON TMK6",
+  "description": "All employees maintenance of attendance ",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
