@@ -80,6 +80,14 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.employeeId;
     }
 
+    function isOwnAttendanceId(attendanceId) {
+      let empId = currentUserEmployeeId();
+      return empId is string
+        && empId.size() >= 1
+        && attendanceId.size() == empId.size() + 11
+        && attendanceId.matches('^' + empId + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
     // Legacy AdminUser validator
     function isValidAdminUser(data, docId) {
       return data.keys().hasAll(['uid', 'label', 'createdBy', 'createdAt'])
@@ -452,7 +460,10 @@ service cloud.firestore {
     match /employees/{employeeId} {
       allow get: if isValidEmployeeId(employeeId) && (
         isAdmin() ||
-        (isActiveEmployee() && existing().authUid == request.auth.uid)
+        (isActiveEmployee() && (
+          (resource == null && employeeId == currentUserEmployeeId()) ||
+          (resource != null && existing().authUid == request.auth.uid)
+        ))
       );
       allow list: if isAdmin();
       allow create: if isSignedIn()
@@ -483,7 +494,13 @@ service cloud.firestore {
     match /attendance/{attendanceId} {
       allow get: if isValidId(attendanceId) && (
         isAdmin() ||
-        (isActiveEmployee() && existing().employeeUid == request.auth.uid)
+        (isActiveEmployee() && (
+          (resource == null && isOwnAttendanceId(attendanceId)) ||
+          (resource != null && (
+            existing().employeeUid == request.auth.uid ||
+            (existing().employeeUid == '' && existing().employeeId == currentUserEmployeeId())
+          ))
+        ))
       );
       allow list: if isAdmin() || (
         isActiveEmployee() && resource.data.employeeUid == request.auth.uid
@@ -520,13 +537,16 @@ service cloud.firestore {
             ])
             && exists(/databases/$(database)/documents/employees/$(incoming().employeeId))) ||
           (isActiveEmployee()
-            && existing().employeeUid == request.auth.uid
-            && incoming().employeeUid == existing().employeeUid
+            && (
+              existing().employeeUid == request.auth.uid ||
+              (existing().employeeUid == '' && existing().employeeId == currentUserEmployeeId())
+            )
+            && incoming().employeeUid == request.auth.uid
             && incoming().employeeId == currentUserEmployeeId()
             && incoming().status in ['Present', 'Half Day', 'Absent']
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'punchInTime', 'punchOutTime', 'workedMinutes',
-              'status', 'markedBy', 'markedByEmail', 'updatedAt'
+              'employeeUid', 'punchInTime', 'punchOutTime', 'workedMinutes',
+              'status', 'shiftId', 'shiftName', 'markedBy', 'markedByEmail', 'updatedAt'
             ]))
         );
       allow delete: if isValidId(attendanceId) && isAdmin();

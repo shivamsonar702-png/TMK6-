@@ -266,11 +266,12 @@ export async function provisionEmployeeLogin(params: {
 
     await batch.commit();
 
-    // Backfill employeeUid on existing attendance docs so employee sees history immediately
+    // Backfill employeeUid on existing attendance & shift schedule docs so employee sees history immediately
     if (cleanEmployeeId) {
-      const attSnap = await getDocs(
-        query(collection(db, COL.attendance), where('employeeId', '==', cleanEmployeeId), limit(450)),
-      );
+      const [attSnap, schedSnap] = await Promise.all([
+        getDocs(query(collection(db, COL.attendance), where('employeeId', '==', cleanEmployeeId), limit(450))),
+        getDocs(query(collection(db, COL.schedules), where('employeeId', '==', cleanEmployeeId), limit(450))),
+      ]);
       if (!attSnap.empty) {
         const attBatch = writeBatch(db);
         attSnap.docs.forEach((docSnap) => {
@@ -282,6 +283,17 @@ export async function provisionEmployeeLogin(params: {
           });
         });
         await attBatch.commit();
+      }
+      if (!schedSnap.empty) {
+        const schedBatch = writeBatch(db);
+        schedSnap.docs.forEach((docSnap) => {
+          schedBatch.update(docSnap.ref, {
+            employeeUid: newUid,
+            assignedBy: adminUser.uid,
+            updatedAt: serverTimestamp(),
+          });
+        });
+        await schedBatch.commit();
       }
     }
 
@@ -1399,10 +1411,13 @@ export async function employeePunchIn(params: {
           return;
         }
         tx.update(ref, {
+          employeeUid: user.uid,
           punchInTime: time,
           punchOutTime: '',
           workedMinutes: 0,
           status: 'Absent',
+          shiftId: effectiveShiftId,
+          shiftName: effectiveShiftName,
           markedBy: user.uid,
           markedByEmail: user.email || '',
           updatedAt: serverTimestamp(),
@@ -1411,8 +1426,8 @@ export async function employeePunchIn(params: {
         tx.set(ref, {
           employeeId: employee.employeeId,
           employeeUid: user.uid,
-          employeeName: employee.name,
-          designation: employee.designation,
+          employeeName: (employee.name || user.displayName || 'Employee').trim().slice(0, LIMITS.nameMax),
+          designation: (employee.designation || 'Employee').trim().slice(0, 80),
           date,
           month: date.slice(0, 7),
           status: 'Absent',
@@ -1472,6 +1487,7 @@ export async function employeePunchOut(params: {
       workedMinutes = calculatePunchMinutes(punchInTime, time);
       status = calculatePunchStatus(workedMinutes);
       tx.update(ref, {
+        employeeUid: user.uid,
         punchOutTime: time,
         workedMinutes,
         status,
@@ -2019,6 +2035,51 @@ export async function upsertUserAccountDoc(params: {
         updatedAt: serverTimestamp(),
       });
     }
+    // Keep /employees/{employeeId}.authUid, attendance, and shift schedules synced for employee access
+    if (params.role === 'employee' && employeeId) {
+      const empRef = doc(db, COL.employees, employeeId);
+      const empSnap = await getDoc(empRef);
+      if (empSnap.exists()) {
+        await updateDoc(empRef, {
+          authUid: uid,
+          updatedBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const [attSnap, schedSnap] = await Promise.all([
+        getDocs(query(collection(db, COL.attendance), where('employeeId', '==', employeeId), limit(450))),
+        getDocs(query(collection(db, COL.schedules), where('employeeId', '==', employeeId), limit(450))),
+      ]);
+      if (!attSnap.empty) {
+        const attBatch = writeBatch(db);
+        attSnap.docs.forEach((docSnap) => {
+          if (docSnap.data().employeeUid !== uid) {
+            attBatch.update(docSnap.ref, {
+              employeeUid: uid,
+              markedBy: user.uid,
+              markedByEmail: user.email || '',
+              updatedAt: serverTimestamp(),
+            });
+          }
+        });
+        await attBatch.commit();
+      }
+      if (!schedSnap.empty) {
+        const schedBatch = writeBatch(db);
+        schedSnap.docs.forEach((docSnap) => {
+          if (docSnap.data().employeeUid !== uid) {
+            schedBatch.update(docSnap.ref, {
+              employeeUid: uid,
+              assignedBy: user.uid,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        });
+        await schedBatch.commit();
+      }
+    }
+
     await logAuditEvent({
       action: params.isNew ? 'LINK_USER_ACCOUNT' : 'UPDATE_USER_ACCOUNT',
       targetType: 'user',

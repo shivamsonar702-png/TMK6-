@@ -100,6 +100,17 @@ export function formatUserFriendlyError(error: unknown): string {
         return 'Daily database quota exceeded. Quota resets at midnight Pacific time.';
       }
       if (parsed.error.includes('Missing or insufficient permissions')) {
+        const path = parsed.path || '';
+        let area = '';
+        if (path.startsWith('attendance')) area = 'attendance (punch in/out)';
+        else if (path.startsWith('shift_schedules')) area = 'weekly shift schedule';
+        else if (path.startsWith('employee_queries')) area = 'help queries';
+        else if (path.startsWith('leave_requests')) area = 'leave requests';
+        else if (path.startsWith('shifts')) area = 'shifts';
+        else if (path.startsWith('employees')) area = 'employee profile';
+        if (area) {
+          return `Access denied while accessing ${area}. Verify your account role or contact your TMK6 admin.`;
+        }
         return 'Access denied by Firebase security rules. Verify your account role.';
       }
       return parsed.error;
