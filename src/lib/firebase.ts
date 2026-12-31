@@ -108,6 +108,7 @@ export function formatUserFriendlyError(error: unknown): string {
         else if (path.startsWith('leave_requests')) area = 'leave requests';
         else if (path.startsWith('shifts')) area = 'shifts';
         else if (path.startsWith('employees')) area = 'employee profile';
+        else if (path.startsWith('qr_attendance')) area = 'QR attendance desk';
         if (area) {
           return `Access denied while accessing ${area}. Verify your account role or contact your TMK6 admin.`;
         }

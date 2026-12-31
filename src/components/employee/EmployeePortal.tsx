@@ -21,6 +21,7 @@ import {
   LogOut,
   MessageSquare,
   Phone,
+  QrCode,
   Send,
   Settings,
   ShieldAlert,
@@ -41,6 +42,8 @@ import {
   EmployeeQueryDoc,
   LeaveRequestDoc,
   LIMITS,
+  PortalAttendanceStatus,
+  QrAttendanceConfigDoc,
   QUERY_CATEGORIES,
   QueryCategory,
   ShiftDoc,
@@ -89,6 +92,7 @@ import {
   LeaveStatusBadge,
   QueryStatusBadge,
 } from '../PortalBadges';
+import { EmployeeQrScannerModal } from './EmployeeQrScannerModal';
 import { EmployeeWelcomePopup } from './EmployeeWelcomePopup';
 
 interface EmployeePortalProps {
@@ -99,6 +103,7 @@ interface EmployeePortalProps {
   myLeaves: LeaveRequestDoc[];
   mySchedules: Record<string, ShiftScheduleDoc>;
   myQueries: EmployeeQueryDoc[];
+  qrConfig: QrAttendanceConfigDoc | null;
   showWelcomePopup: boolean;
   onDismissWelcome: () => void;
   onRefreshAttendance: () => Promise<void>;
@@ -124,6 +129,7 @@ export function EmployeePortal({
   myLeaves,
   mySchedules,
   myQueries,
+  qrConfig,
   showWelcomePopup,
   onDismissWelcome,
   onRefreshAttendance,
@@ -134,6 +140,7 @@ export function EmployeePortal({
   const [calendarMonth, setCalendarMonth] = useState(getCurrentMonthIso());
   const [nowTick, setNowTick] = useState(() => new Date());
   const [punchBusy, setPunchBusy] = useState(false);
+  const [showQrScanner, setShowQrScanner] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(() => isPunchSoundEnabled());
   const [copiedPhone, setCopiedPhone] = useState(false);
 
@@ -265,6 +272,49 @@ export function EmployeePortal({
   const halfDayMarkerPct = Math.round((PUNCH_HALF_DAY_MINUTES / PUNCH_PRESENT_MINUTES) * 100);
   const projectedStatus = hasPunchedIn ? calculatePunchStatus(liveWorkedMinutes) : null;
 
+  const executePunchIn = async (): Promise<{ time: string; alreadyPunchedIn: boolean }> => {
+    if (!employeeDoc) {
+      throw new Error('Your employee profile is not linked yet. Please contact your admin.');
+    }
+    const res = await employeePunchIn({
+      employee: employeeDoc,
+      shiftId: todayShift.isWeekoff ? employeeDoc.shiftId : todayShift.shiftId,
+      shiftName: todayShift.isWeekoff ? employeeDoc.shiftName : todayShift.shiftName,
+    });
+    if (res.alreadyPunchedIn) {
+      onToast('success', 'You have already punched in today.');
+    } else {
+      playPunchInSound();
+      onToast('success', `Punched in at ${formatTime12Hr(res.time)}. Have a great shift!`);
+    }
+    await onRefreshAttendance();
+    return { time: res.time, alreadyPunchedIn: res.alreadyPunchedIn };
+  };
+
+  const executePunchOut = async (): Promise<{
+    punchInTime: string;
+    punchOutTime: string;
+    workedMinutes: number;
+    status: PortalAttendanceStatus;
+  }> => {
+    if (!employeeDoc) {
+      throw new Error('Your employee profile is not linked yet. Please contact your admin.');
+    }
+    const res = await employeePunchOut({ employee: employeeDoc });
+    playPunchOutSound();
+    onToast(
+      'success',
+      `Punched out at ${formatTime12Hr(res.punchOutTime)} (${formatWorkedDuration(res.workedMinutes)}) — marked ${res.status}.`,
+    );
+    await onRefreshAttendance();
+    return {
+      punchInTime: res.punchInTime,
+      punchOutTime: res.punchOutTime,
+      workedMinutes: res.workedMinutes,
+      status: res.status,
+    };
+  };
+
   const handlePunchIn = async () => {
     if (!employeeDoc) {
       onToast('error', 'Your employee profile is not linked yet. Please contact your admin.');
@@ -272,18 +322,7 @@ export function EmployeePortal({
     }
     setPunchBusy(true);
     try {
-      const res = await employeePunchIn({
-        employee: employeeDoc,
-        shiftId: todayShift.isWeekoff ? employeeDoc.shiftId : todayShift.shiftId,
-        shiftName: todayShift.isWeekoff ? employeeDoc.shiftName : todayShift.shiftName,
-      });
-      if (res.alreadyPunchedIn) {
-        onToast('success', 'You have already punched in today.');
-      } else {
-        playPunchInSound();
-        onToast('success', `Punched in at ${formatTime12Hr(res.time)}. Have a great shift!`);
-      }
-      await onRefreshAttendance();
+      await executePunchIn();
     } catch (err) {
       onToast('error', formatUserFriendlyError(err));
     } finally {
@@ -298,13 +337,7 @@ export function EmployeePortal({
     }
     setPunchBusy(true);
     try {
-      const res = await employeePunchOut({ employee: employeeDoc });
-      playPunchOutSound();
-      onToast(
-        'success',
-        `Punched out at ${formatTime12Hr(res.punchOutTime)} (${formatWorkedDuration(res.workedMinutes)}) — marked ${res.status}.`,
-      );
-      await onRefreshAttendance();
+      await executePunchOut();
     } catch (err) {
       onToast('error', formatUserFriendlyError(err));
     } finally {
@@ -439,6 +472,17 @@ export function EmployeePortal({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowQrScanner(true)}
+              disabled={!employeeDoc}
+              aria-label="Scan QR to punch in or out"
+              title="Scan QR Attendance"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-lg bg-[#FF9900] hover:bg-[#e68a00] disabled:opacity-50 text-[#131921] text-xs font-extrabold cursor-pointer"
+            >
+              <QrCode className="w-4 h-4" />
+              <span className="hidden sm:inline">Scan QR</span>
+            </button>
             <button
               type="button"
               onClick={toggleSound}
@@ -699,26 +743,48 @@ export function EmployeePortal({
               {/* Action Buttons */}
               <div className="flex flex-col sm:flex-row gap-3 pt-1">
                 {!hasPunchedIn && (
-                  <button
-                    type="button"
-                    disabled={punchBusy || !employeeDoc}
-                    onClick={() => void handlePunchIn()}
-                    className="flex-1 min-h-[54px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-base font-extrabold shadow-sm cursor-pointer"
-                  >
-                    <LogIn className="w-5 h-5" />
-                    {punchBusy ? 'Recording Punch In...' : 'Punch In Now'}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={!employeeDoc}
+                      onClick={() => setShowQrScanner(true)}
+                      className="flex-1 min-h-[54px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#131921] hover:bg-[#232F3E] disabled:opacity-50 text-[#FF9900] text-base font-extrabold shadow-sm cursor-pointer"
+                    >
+                      <QrCode className="w-5 h-5" />
+                      Scan QR to Punch In
+                    </button>
+                    <button
+                      type="button"
+                      disabled={punchBusy || !employeeDoc}
+                      onClick={() => void handlePunchIn()}
+                      className="flex-1 min-h-[54px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-base font-extrabold shadow-sm cursor-pointer"
+                    >
+                      <LogIn className="w-5 h-5" />
+                      {punchBusy ? 'Recording Punch In...' : 'Punch In Now'}
+                    </button>
+                  </>
                 )}
                 {hasPunchedIn && !hasPunchedOut && (
-                  <button
-                    type="button"
-                    disabled={punchBusy || !employeeDoc}
-                    onClick={() => void handlePunchOut()}
-                    className="flex-1 min-h-[54px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF9900] hover:bg-[#e68a00] disabled:opacity-50 text-[#131921] text-base font-extrabold shadow-sm cursor-pointer"
-                  >
-                    <LogOut className="w-5 h-5" />
-                    {punchBusy ? 'Recording Punch Out...' : 'Punch Out Now'}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={!employeeDoc}
+                      onClick={() => setShowQrScanner(true)}
+                      className="flex-1 min-h-[54px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#131921] hover:bg-[#232F3E] disabled:opacity-50 text-[#FF9900] text-base font-extrabold shadow-sm cursor-pointer"
+                    >
+                      <QrCode className="w-5 h-5" />
+                      Scan QR to Punch Out
+                    </button>
+                    <button
+                      type="button"
+                      disabled={punchBusy || !employeeDoc}
+                      onClick={() => void handlePunchOut()}
+                      className="flex-1 min-h-[54px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF9900] hover:bg-[#e68a00] disabled:opacity-50 text-[#131921] text-base font-extrabold shadow-sm cursor-pointer"
+                    >
+                      <LogOut className="w-5 h-5" />
+                      {punchBusy ? 'Recording Punch Out...' : 'Punch Out Now'}
+                    </button>
+                  </>
                 )}
                 {hasPunchedIn && hasPunchedOut && (
                   <div className="flex-1 min-h-[52px] rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 flex items-center justify-between gap-2">
@@ -729,6 +795,13 @@ export function EmployeePortal({
                   </div>
                 )}
               </div>
+              {!hasPunchedOut && (
+                <p className="text-[11px] text-slate-500 text-center">
+                  {qrConfig?.active
+                    ? 'Live 10-second QR Desk is active — scan the Admin QR code to Punch In and scan again to Punch Out.'
+                    : 'QR Desk is currently paused by Admin. Ask Admin to open QR Punch Desk or use manual Punch above.'}
+                </p>
+              )}
 
               {/* Simple Rule Summary Strip */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
@@ -1540,6 +1613,18 @@ export function EmployeePortal({
           <strong className="text-slate-800">SHIVAM SONAR</strong>
         </p>
       </footer>
+
+      {showQrScanner && (
+        <EmployeeQrScannerModal
+          employeeId={employeeId}
+          displayName={displayName}
+          todayRecord={todayRecord}
+          qrConfig={qrConfig}
+          onExecutePunchIn={executePunchIn}
+          onExecutePunchOut={executePunchOut}
+          onClose={() => setShowQrScanner(false)}
+        />
+      )}
     </div>
   );
 }

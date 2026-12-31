@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  QrCode,
   Settings,
   Shield,
   Users,
@@ -31,6 +32,7 @@ const NAV_ITEMS: Array<{ id: AdminNavTab; label: string; shortLabel: string; ico
   { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
   { id: 'employees', label: 'Employee Management', shortLabel: 'Staff', icon: Users },
   { id: 'attendance', label: 'Attendance Management', shortLabel: 'Mark', icon: CalendarCheck2 },
+  { id: 'qr-desk', label: 'QR Punch Desk', shortLabel: 'QR Desk', icon: QrCode },
   { id: 'shifts', label: 'Weekly Shift Roster', shortLabel: 'Shifts', icon: Clock },
   { id: 'leaves', label: 'Leave Requests', shortLabel: 'Leaves', icon: ClipboardList },
   { id: 'queries', label: 'Employee Queries', shortLabel: 'Queries', icon: MessageSquare },
@@ -41,7 +43,7 @@ const NAV_ITEMS: Array<{ id: AdminNavTab; label: string; shortLabel: string; ico
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
 ];
 
-const MOBILE_BOTTOM_TABS: AdminNavTab[] = ['dashboard', 'employees', 'attendance', 'queries'];
+const MOBILE_BOTTOM_TABS: AdminNavTab[] = ['dashboard', 'attendance', 'qr-desk', 'queries'];
 
 export function AdminShell({
   activeTab,

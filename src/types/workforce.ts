@@ -31,6 +31,7 @@ export type AdminNavTab =
   | 'dashboard'
   | 'employees'
   | 'attendance'
+  | 'qr-desk'
   | 'shifts'
   | 'leaves'
   | 'queries'
@@ -91,6 +92,7 @@ export const LIMITS = {
   queryReplyMax: 600,
   adminNoteMax: 400,
   summaryMax: 300,
+  qrSecretPattern: /^[A-Za-z0-9]{16,64}$/,
 } as const;
 
 export interface UserAccount {
@@ -233,6 +235,16 @@ export interface AdminSettingsDoc {
   defaultShiftId: string;
   companyAddress: string;
   weekoffPolicy: string;
+  updatedBy: string;
+  updatedAt: Timestamp | null;
+}
+
+export interface QrAttendanceConfigDoc {
+  configId: string;
+  facilityCode: string;
+  secret: string;
+  slotSeconds: number;
+  active: boolean;
   updatedBy: string;
   updatedAt: Timestamp | null;
 }

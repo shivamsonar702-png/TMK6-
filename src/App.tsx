@@ -6,6 +6,7 @@ import { AdminAuditLogsView } from './components/admin/AdminAuditLogsView';
 import { AdminDashboardView } from './components/admin/AdminDashboardView';
 import { AdminEmployeesView } from './components/admin/AdminEmployeesView';
 import { AdminLeavesView } from './components/admin/AdminLeavesView';
+import { AdminQrDeskView } from './components/admin/AdminQrDeskView';
 import { AdminQueriesView } from './components/admin/AdminQueriesView';
 import { AdminReportsView } from './components/admin/AdminReportsView';
 import { AdminSettingsView } from './components/admin/AdminSettingsView';
@@ -38,6 +39,7 @@ import {
   subscribeMyEmployeeQueries,
   subscribeMyLeaveRequests,
   subscribeMyShiftSchedules,
+  subscribeQrAttendanceConfig,
   subscribeShiftSchedulesByRange,
   subscribeShifts,
 } from './lib/workforceService';
@@ -48,6 +50,7 @@ import {
   EmployeeDoc,
   EmployeeQueryDoc,
   LeaveRequestDoc,
+  QrAttendanceConfigDoc,
   ShiftDoc,
   ShiftScheduleDoc,
 } from './types/workforce';
@@ -80,6 +83,7 @@ export default function App() {
   const [monthlyAttendance, setMonthlyAttendance] = useState<AttendanceDoc[]>([]);
   const [allLeaves, setAllLeaves] = useState<LeaveRequestDoc[]>([]);
   const [allQueries, setAllQueries] = useState<EmployeeQueryDoc[]>([]);
+  const [qrConfig, setQrConfig] = useState<QrAttendanceConfigDoc | null>(null);
   const [seeding, setSeeding] = useState(false);
 
   // Employee self-scoped state
@@ -213,6 +217,7 @@ export default function App() {
       setEmployees([]);
       setAllLeaves([]);
       setAllQueries([]);
+      setQrConfig(null);
       setDailyAttendance({});
       setDailySchedules({});
       setMonthlyAttendance([]);
@@ -224,6 +229,7 @@ export default function App() {
     const unsubEmployees = subscribeEmployees(setEmployees, onSubError);
     const unsubLeaves = subscribeAllLeaveRequests(setAllLeaves, onSubError);
     const unsubQueries = subscribeAllEmployeeQueries(setAllQueries, onSubError);
+    const unsubQr = subscribeQrAttendanceConfig(setQrConfig, onSubError);
 
     void fetchAttendanceByMonth(getCurrentMonthIso())
       .then(setMonthlyAttendance)
@@ -234,6 +240,7 @@ export default function App() {
       unsubEmployees();
       unsubLeaves();
       unsubQueries();
+      unsubQr();
     };
   }, [authUser, sessionRole?.role, showToast]);
 
@@ -280,6 +287,7 @@ export default function App() {
     const unsubMyLeaves = subscribeMyLeaveRequests(authUser.uid, setMyLeaves, onSubError);
     const unsubMySchedules = subscribeMyShiftSchedules(authUser.uid, setMySchedules, onSubError);
     const unsubMyQueries = subscribeMyEmployeeQueries(authUser.uid, setMyQueries, onSubError);
+    const unsubQr = subscribeQrAttendanceConfig(setQrConfig, onSubError);
 
     void fetchMyAttendance(authUser.uid)
       .then(setMyAttendance)
@@ -290,6 +298,7 @@ export default function App() {
       unsubMyLeaves();
       unsubMySchedules();
       unsubMyQueries();
+      unsubQr();
     };
   }, [authUser, sessionRole?.role, showToast]);
 
@@ -433,6 +442,15 @@ export default function App() {
               onToast={showToast}
             />
           )}
+          {adminTab === 'qr-desk' && (
+            <AdminQrDeskView
+              qrConfig={qrConfig}
+              todayDate={selectedDate}
+              employees={employees}
+              dailyRecords={dailyAttendance}
+              onToast={showToast}
+            />
+          )}
           {adminTab === 'shifts' && (
             <AdminShiftsView employees={employees} shifts={shifts} onToast={showToast} />
           )}
@@ -476,6 +494,7 @@ export default function App() {
           myLeaves={myLeaves}
           mySchedules={mySchedules}
           myQueries={myQueries}
+          qrConfig={qrConfig}
           showWelcomePopup={showWelcomePopup}
           onDismissWelcome={() => setShowWelcomePopup(false)}
           onRefreshAttendance={refreshMyAttendance}

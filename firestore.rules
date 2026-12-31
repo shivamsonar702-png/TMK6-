@@ -351,6 +351,26 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // QrAttendanceConfig validator (live 10-second rotating QR secret)
+    function isValidQrAttendanceConfig(data, docId) {
+      return data.keys().hasAll([
+          'configId', 'facilityCode', 'secret', 'slotSeconds',
+          'active', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'configId', 'facilityCode', 'secret', 'slotSeconds',
+          'active', 'updatedBy', 'updatedAt'
+        ])
+        && docId == 'live'
+        && data.configId == 'live'
+        && data.facilityCode is string && data.facilityCode.size() >= 1 && data.facilityCode.size() <= 20 && data.facilityCode.matches('^[A-Za-z0-9_\\-]+$')
+        && data.secret is string && data.secret.size() >= 16 && data.secret.size() <= 64 && data.secret.matches('^[A-Za-z0-9]{16,64}$')
+        && data.slotSeconds is int && data.slotSeconds == 10
+        && data.active is bool
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
     // 1. Legacy Administrators collection (bootstrap whitelist)
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (
@@ -709,6 +729,29 @@ service cloud.firestore {
         ])
         && isAdmin();
       allow delete: if isValidId(queryId) && isAdmin();
+    }
+
+    // 12. Rotating QR Attendance Config (single doc: live)
+    match /qr_attendance/{configId} {
+      allow get: if isValidId(configId) && configId == 'live' && (isAdmin() || isActiveEmployee());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(configId)
+        && isValidQrAttendanceConfig(incoming(), configId)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(configId)
+        && isValidQrAttendanceConfig(incoming(), configId)
+        && incoming().configId == existing().configId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt is timestamp
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'facilityCode', 'secret', 'slotSeconds', 'active', 'updatedBy', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(configId) && isAdmin();
     }
   }
 }

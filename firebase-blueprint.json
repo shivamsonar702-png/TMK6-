@@ -723,6 +723,48 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "QrAttendanceConfig": {
+      "title": "QrAttendanceConfig",
+      "description": "Active rotating QR secret configuration (rotates tokens locally every 10 seconds) managed by verified admins.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "enum": ["live"]
+        },
+        "facilityCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "secret": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9]{16,64}$"
+        },
+        "slotSeconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 10
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["configId", "facilityCode", "secret", "slotSeconds", "active", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -769,6 +811,10 @@
     "/employee_queries/{queryId}": {
       "schema": { "$ref": "EmployeeQuery" },
       "description": "Employee support queries submitted to TMK6 Admin with reply workflow."
+    },
+    "/qr_attendance/{configId}": {
+      "schema": { "$ref": "QrAttendanceConfig" },
+      "description": "Single live rotating QR config (doc ID: live) readable by admins and active employees, writable only by admins."
     }
   }
 }

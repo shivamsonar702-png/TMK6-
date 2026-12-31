@@ -30,6 +30,7 @@ import {
   PORTAL_NAME,
   PortalAttendanceStatus,
   PRIMARY_ADMIN_EMAIL,
+  QrAttendanceConfigDoc,
   QueryCategory,
   QueryStatus,
   ShiftDoc,
@@ -39,6 +40,7 @@ import {
   WEEKOFF_SHIFT_ID,
 } from '../types/workforce';
 import { auth, db, functions, getSecondaryAuth, handleFirestoreError, OperationType } from './firebase';
+import { generateQrSecret, QR_CONFIG_DOC_ID, QR_SLOT_SECONDS } from './qrAttendance';
 import {
   buildEmployeeRenumberPlan,
   calculatePunchMinutes,
@@ -68,6 +70,7 @@ const COL = {
   leaves: 'leave_requests',
   schedules: 'shift_schedules',
   queries: 'employee_queries',
+  qrAttendance: 'qr_attendance',
   audit: 'audit_logs',
   settings: 'admin_settings',
 } as const;
@@ -2132,6 +2135,124 @@ export async function saveAdminSettings(settings: Omit<AdminSettingsDoc, 'update
       targetId: 'general',
       summary: `Updated portal settings (${settings.facilityCode})`,
     });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Rotating 10-Second QR Attendance Config (/qr_attendance/live)
+// ---------------------------------------------------------------------------
+
+function mapQrConfigDoc(id: string, data: Record<string, unknown>): QrAttendanceConfigDoc {
+  return {
+    configId: String(data.configId ?? id),
+    facilityCode: String(data.facilityCode ?? 'TMK6'),
+    secret: String(data.secret ?? ''),
+    slotSeconds: typeof data.slotSeconds === 'number' ? data.slotSeconds : QR_SLOT_SECONDS,
+    active: data.active === true,
+    updatedBy: String(data.updatedBy ?? ''),
+    updatedAt: (data.updatedAt as Timestamp) ?? null,
+  };
+}
+
+export function subscribeQrAttendanceConfig(
+  onData: (config: QrAttendanceConfigDoc | null) => void,
+  onError: (err: Error) => void,
+): () => void {
+  const ref = doc(db, COL.qrAttendance, QR_CONFIG_DOC_ID);
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onData(null);
+        return;
+      }
+      onData(mapQrConfigDoc(snap.id, snap.data()));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, `${COL.qrAttendance}/${QR_CONFIG_DOC_ID}`);
+      } catch (wrapped) {
+        onError(wrapped as Error);
+      }
+    },
+  );
+}
+
+export async function fetchQrAttendanceConfig(): Promise<QrAttendanceConfigDoc | null> {
+  const path = `${COL.qrAttendance}/${QR_CONFIG_DOC_ID}`;
+  try {
+    const snap = await getDoc(doc(db, COL.qrAttendance, QR_CONFIG_DOC_ID));
+    if (!snap.exists()) return null;
+    return mapQrConfigDoc(snap.id, snap.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveQrAttendanceConfig(params: {
+  secret?: string;
+  active?: boolean;
+  facilityCode?: string;
+}): Promise<QrAttendanceConfigDoc> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Admin login required.');
+  const path = `${COL.qrAttendance}/${QR_CONFIG_DOC_ID}`;
+  const ref = doc(db, COL.qrAttendance, QR_CONFIG_DOC_ID);
+  const nextFacility = (params.facilityCode || 'TMK6').trim().toUpperCase().slice(0, 20);
+
+  let savedSecret = params.secret || '';
+  let savedActive = params.active !== false;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (snap.exists()) {
+        const prev = snap.data();
+        savedSecret = params.secret ?? (String(prev.secret || '') || generateQrSecret());
+        savedActive = params.active ?? prev.active === true;
+        tx.update(ref, {
+          facilityCode: nextFacility,
+          secret: savedSecret,
+          slotSeconds: QR_SLOT_SECONDS,
+          active: savedActive,
+          updatedBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        savedSecret = params.secret ?? generateQrSecret();
+        savedActive = params.active ?? true;
+        tx.set(ref, {
+          configId: QR_CONFIG_DOC_ID,
+          facilityCode: nextFacility,
+          secret: savedSecret,
+          slotSeconds: QR_SLOT_SECONDS,
+          active: savedActive,
+          updatedBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+
+    await logAuditEvent({
+      action: params.secret ? 'ROTATE_QR_SECRET' : savedActive ? 'ENABLE_QR_DESK' : 'PAUSE_QR_DESK',
+      targetType: 'qr_attendance',
+      targetId: QR_CONFIG_DOC_ID,
+      summary: params.secret
+        ? `Rotated 10-second QR attendance secret (${savedActive ? 'Active' : 'Paused'})`
+        : `${savedActive ? 'Enabled' : 'Paused'} live QR attendance desk`,
+    });
+
+    return {
+      configId: QR_CONFIG_DOC_ID,
+      facilityCode: nextFacility,
+      secret: savedSecret,
+      slotSeconds: QR_SLOT_SECONDS,
+      active: savedActive,
+      updatedBy: user.uid,
+      updatedAt: null,
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
